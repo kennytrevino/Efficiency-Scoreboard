@@ -1,0 +1,445 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Efficiency Scoreboard — Excel Match v16</title>
+<style>
+  :root{
+    --excel-header: #D9D9D9;
+    --excel-grid:   #D9D9D9;
+    --excel-bg:     #FFFFFF;
+    --excel-text:   #000000;
+    --excel-yellow: #FFF200;
+    --green: #11823b;
+    --red:   #b00020;
+    --tabs-h: 64px;
+    --input-border: #BDBDBD;
+    --input-fill: rgba(0,0,0,0.03);
+  }
+  html, body { margin:0; padding:0; height:100%; width:100%; background: var(--excel-bg); color: var(--excel-text); }
+  body{ font-family: Cambria, "Times New Roman", Times, serif; overflow:hidden; }
+  header{ display:none !important; }
+
+  /* Layout fills screen above tabs */
+  .container{
+    position: absolute; top: 0; left: 0; right: 0; bottom: var(--tabs-h);
+    overflow: hidden; display:flex; align-items:stretch; justify-content:center;
+  }
+  .sheet{ width: 100vw; height: 100%; border: none; border-radius: 0; overflow: hidden; }
+  table{ border-collapse: collapse; table-layout: fixed; width: 100%; height: 100%; }
+
+  col.team { width: 22%; }
+  col.points { width: 15.6%; }
+  col.shots { width: 31.2%; }
+  col.pps { width: 15.6%; }
+
+  thead th{
+    background: var(--excel-header);
+    border: 1px solid var(--excel-grid);
+    text-align: center; vertical-align: middle;
+    font-weight: 700; font-size: clamp(14px, 2vw, 24px);
+    line-height: 1.1; padding: 6px 4px; height: 1%;
+  }
+  tbody td{
+    border: 1px solid var(--excel-grid);
+    text-align: center; vertical-align: middle;
+    padding: 0;
+  }
+
+  /* Inputs are distinct & large */
+  input[type="number"], input[type="text"]{
+    display:block; width: 100%; height: 100%;
+    background: var(--input-fill);
+    border: 1px solid var(--input-border);
+    border-radius: 4px;
+    outline: none;
+    text-align: center;
+    font-family: Cambria, "Times New Roman", Times, serif;
+    font-size: clamp(18px, 2.2vw, 36px);
+    line-height: 1.1;
+    padding: 10px 6px;
+    min-height: 54px;
+    box-sizing: border-box;
+  }
+  input[type="number"]:focus, input[type="text"]:focus{
+    box-shadow: 0 0 0 2px rgba(31,78,120,0.2);
+    border-color: #9E9E9E;
+    background: rgba(0,0,0,0.04);
+  }
+  /* Team name super large */
+  td.team-cell input{
+    font-size: clamp(32px, 5vw, 72px);
+    font-weight: 700;
+    min-height: 66px;
+  }
+  /* POINTS: full yellow, triple-sized font */
+  td.points{ padding:0 !important; }
+  td.points, td.points input{ background: var(--excel-yellow) !important; }
+  td.points input{
+    font-size: clamp(60px, 9vw, 160px) !important;
+    font-weight: 700;
+    min-height: 72px;
+    border-color: var(--input-border);
+  }
+
+  /* Shots + OREB/TOV layout */
+  .shots-group{
+    display: grid; grid-template-rows: 1fr 1fr; gap: 8px;
+    height: 100%; padding: 6px; box-sizing: border-box;
+    align-items: center; justify-items: center;
+  }
+  .shots-top{ width: 100%; }
+  .shots-top input{
+    font-size: clamp(22px, 2.6vw, 44px);
+    font-weight: 600;
+    min-height: 54px;
+  }
+  .shots-bottom{
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%;
+  }
+  .oreb-box, .tov-box{
+    border: 1px solid var(--excel-grid);
+    border-radius: 2px;
+    padding: 4px 6px;
+    min-height: 64px;
+    display:flex; flex-direction: column; align-items:center; justify-content:center;
+    box-sizing: border-box;
+    background: rgba(0,0,0,0.02);
+  }
+  .oreb-box label, .tov-box label{
+    display:block; font-size: clamp(12px, 1.2vw, 18px); margin-bottom: 4px; font-weight:700;
+  }
+  .oreb-box label{ color: var(--green); }
+  .tov-box label{ color: var(--red); }
+  .oreb-box input, .tov-box input{
+    font-size: clamp(18px, 2.2vw, 36px);
+    min-height: 46px;
+  }
+
+  /* PTS/SHOT cell with gradient background (inline) + inner gray outline */
+  .pps-cell{
+    font-weight: 700;
+    font-size: clamp(22px, 2.6vw, 44px);
+    min-height: 58px;
+    box-shadow: inset 0 0 0 2px var(--input-border); /* inner outline so it remains gray regardless of bg */
+  }
+
+  input[disabled]{ color: #000; opacity: 1; }
+
+  /* Bottom tabs */
+  .tabs{
+    position: absolute; left:0; right:0; bottom:0; height: var(--tabs-h);
+    display:flex; gap:8px; align-items:center; justify-content:center;
+    border-top:1px solid var(--excel-grid); padding: 8px 12px;
+    background:#F3F3F3; flex-wrap:wrap; box-sizing: border-box;
+  }
+  .tab{
+    background: #EBEFF5; border: 1px solid var(--excel-grid); border-top: none;
+    padding: 10px 16px; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px;
+    cursor:pointer; font-weight:600; font-size: clamp(14px, 1.4vw, 20px);
+  }
+  .tab.active{ background: #DCE6F2; border-top: 1px solid var(--excel-bg); }
+
+  /* Date Manager */
+  .date-panel{
+    position: absolute; top: 10px; right: 10px; width: min(92vw, 420px);
+    background: rgba(255,255,255,0.96); border: 1px solid var(--excel-grid); border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.18);
+    padding: 12px; display: none; z-index: 1000; font-size: 14px;
+  }
+  .date-panel h3{ margin: 0 0 8px 0; font-size: 16px; }
+  .date-row{ display:flex; gap:8px; align-items:center; margin-bottom: 10px; }
+  .date-row label{ white-space: nowrap; }
+  .date-panel input[type="date"], .date-panel select{ flex:1; padding: 6px; font-size: 14px; }
+  .date-actions{ display:flex; gap:8px; justify-content:flex-end; }
+  .date-actions button{ padding: 6px 10px; border: 1px solid var(--excel-grid); background:#fafafa; cursor:pointer; }
+  .date-actions button:hover{ background:#f0f0f0; }
+  .date-hint{ color:#555; font-size: 12px; margin-top: 6px; }
+
+  /* Bottom-right hotspot for touch toggle */
+  .hotspot{
+    position: absolute; right: 10px; bottom: calc(var(--tabs-h) + 10px);
+    width: 48px; height: 48px; background: rgba(0,0,0,0.02);
+    border-radius: 12px; z-index: 999; cursor: pointer; outline: none; border: none;
+  }
+  .hotspot:focus-visible{ box-shadow: 0 0 0 2px rgba(0,0,0,0.15) inset; background: rgba(0,0,0,0.05); }
+  .hotspot::after{ content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; background: rgba(0,0,0,0.08); }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="sheet">
+      <table>
+        <colgroup>
+          <col class="team" />
+          <col class="points" />
+          <col class="shots" />
+          <col class="pps" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>TEAM</th>
+            <th>POINTS</th>
+            <th>SHOTS<br>(Opportunity)</th>
+            <th>PTS/SHOT<br>(Efficiency)</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <!-- Date Manager Panel -->
+  <div id="datePanel" class="date-panel" aria-hidden="true">
+    <h3>Scoreboard Date</h3>
+    <div class="date-row">
+      <label for="datePicker">Date</label>
+      <input id="datePicker" type="date" />
+    </div>
+    <div class="date-row">
+      <label for="savedDates">Saved dates</label>
+      <select id="savedDates"></select>
+    </div>
+    <div class="date-actions">
+      <button onclick="saveForDate()">Save</button>
+      <button onclick="loadForDate()">Load</button>
+      <button onclick="deleteForDate()">Delete</button>
+      <button onclick="toggleDatePanel(false)">Close</button>
+    </div>
+    <div class="date-hint">Press <b>D</b> or tap the bottom-right corner to toggle. Shortcuts: <b>S</b> save, <b>L</b> load, <b>R</b> reset, <b>E</b> export.</div>
+  </div>
+
+  <button class="hotspot" aria-label="Open Date Manager" title="Tap to open Date Manager"></button>
+
+<script>
+/* ====== Core data & state ====== */
+const TEAMS = ["BLACK","SILVER"];
+const NUM_GAMES = 10;
+const STORAGE_PREFIX = "eff_scoreboard_v16_date::";
+
+function blankGame(){ return TEAMS.map(name => ({ team:name, points:"", shots:"", oreb:"", tov:"" })); }
+let state = { games: Array.from({length:NUM_GAMES}, () => blankGame()), teamNames: [...TEAMS] };
+
+const tabsEl = document.getElementById('tabs');
+const tbodyEl = document.getElementById('tbody');
+
+/* ====== Helpers ====== */
+function fmt2(num){ if (num === null || Number.isNaN(num)) return ""; return (Math.round(num * 100) / 100).toFixed(2); }
+function safeDiv(a,b){ const x = parseFloat(a), y = parseFloat(b); if (!isFinite(x) || !isFinite(y) || y === 0) return ""; return x / y; }
+function ppsBackground(val){
+  if (val === "" || isNaN(val)) return "";
+  const v = Math.max(0, Math.min(2, val));
+  let hue;
+  if (v <= 1.0){ const t = (v - 0.5) / 0.5; hue = 0 + 60 * Math.max(0, Math.min(1, t)); }
+  else { const t = (v - 1.0) / 0.5; hue = 60 + 60 * Math.max(0, Math.min(1, t)); }
+  const color = `hsl(${hue}, 85%, 60%)`;
+  return `background:${color};`;
+}
+
+/* ====== Rendering ====== */
+function renderTabs(activeIndex){
+  tabsEl.innerHTML = "";
+  for (let i=0;i<NUM_GAMES;i++){
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (i===activeIndex ? ' active' : '');
+    btn.textContent = `GAME ${i+1}`;
+    btn.onclick = () => render(i);
+    tabsEl.appendChild(btn);
+  }
+  const totalBtn = document.createElement('button');
+  totalBtn.className = 'tab' + (activeIndex==='total' ? ' active' : '');
+  totalBtn.textContent = 'TOTAL';
+  totalBtn.onclick = () => render('total');
+  tabsEl.appendChild(totalBtn);
+}
+
+function rowInputs(row, gameIndex, teamIndex, disabled=false){
+  const dis = disabled ? "disabled" : "";
+  const ppsVal = safeDiv(row.points, row.shots);
+  const ppsTxt = fmt2(ppsVal);
+  const ppsStyle = ppsBackground(ppsVal);
+  return `
+    <tr>
+      <td class="team-cell"><input type="text" ${dis} value="${row.team}" oninput="updateTeamName(${teamIndex}, this.value)" /></td>
+      <td class="points"><input type="number" ${dis} inputmode="decimal" value="${row.points}" oninput="updateField(${gameIndex}, ${teamIndex}, 'points', this.value)" /></td>
+      <td class="shots-cell">
+        <div class="shots-group">
+          <div class="shots-top"><input type="number" ${dis} inputmode="decimal" placeholder="SHOTS" value="${row.shots}" oninput="updateField(${gameIndex}, ${teamIndex}, 'shots', this.value)" /></div>
+          <div class="shots-bottom">
+            <div class="oreb-box"><label>OREB</label><input type="number" ${dis} inputmode="decimal" value="${row.oreb}" oninput="updateField(${gameIndex}, ${teamIndex}, 'oreb', this.value)" /></div>
+            <div class="tov-box"><label>TOV</label><input type="number" ${dis} inputmode="decimal" value="${row.tov}" oninput="updateField(${gameIndex}, ${teamIndex}, 'tov', this.value)" /></div>
+          </div>
+        </div>
+      </td>
+      <td class="pps-cell" style="${ppsStyle}">${ppsTxt}</td>
+    </tr>`;
+}
+
+function computeGrandTotals(){
+  const index = new Map();
+  const getKey = (name) => (name || '').trim() || 'TEAM';
+  for (let g=0; g<state.games.length; g++){
+    for (const r of state.games[g]){
+      const key = getKey(r.team);
+      if (!index.has(key)) index.set(key, { team:key, points:0, shots:0, oreb:0, tov:0 });
+      const dst = index.get(key);
+      const n = (v) => parseFloat(v);
+      dst.points += isFinite(n(r.points)) ? n(r.points) : 0;
+      dst.shots  += isFinite(n(r.shots))  ? n(r.shots) : 0;
+      dst.oreb   += isFinite(n(r.oreb))   ? n(r.oreb)  : 0;
+      dst.tov    += isFinite(n(r.tov))    ? n(r.tov)  : 0;
+    }
+  }
+  return Array.from(index.values());
+}
+
+function renderGame(gameIndex){
+  tbodyEl.innerHTML = state.games[gameIndex].map((row, tIdx) => rowInputs(row, gameIndex, tIdx, false)).join('');
+}
+function renderTotal(){
+  const rows = computeGrandTotals();
+  tbodyEl.innerHTML = rows.map((row, idx) => rowInputs(row, 0, idx, true)).join('');
+}
+
+function render(activeIndex=0){
+  renderTabs(activeIndex);
+  if (activeIndex === 'total') renderTotal(); else renderGame(activeIndex);
+}
+
+/* ====== Updates ====== */
+function updateField(gIdx, tIdx, key, val){ state.games[gIdx][tIdx][key] = val; render(gIdx); }
+function updateTeamName(tIdx, val){ state.teamNames[tIdx] = val; for (let g=0; g<state.games.length; g++) state.games[g][tIdx].team = val; }
+
+/* ====== Save / Load / Export ====== */
+function saveDataKey(key){ localStorage.setItem(key, JSON.stringify(state)); }
+function loadDataKey(key){
+  const raw = localStorage.getItem(key);
+  if (!raw) { alert("No saved data found for this date."); return false; }
+  try{
+    const data = JSON.parse(raw);
+    if (data && data.games){ state = data; render(0); return true; }
+    alert("Save data was invalid."); return false;
+  }catch(e){ alert("Failed to parse saved data."); return false; }
+}
+function resetAll(){
+  if (!confirm("Clear all data (current session only)?")) return;
+  state = { games: Array.from({length:NUM_GAMES}, () => blankGame()), teamNames: [...TEAMS] };
+  render(0);
+}
+function exportCSV(){
+  const lines = [];
+  lines.push("Game,Team,Points,Shots,OREB,TOV,PTS/SHOT");
+  for (let g=0; g<state.games.length; g++){
+    for (const r of state.games[g]){
+      const pps = safeDiv(r.points, r.shots);
+      lines.push([`Game ${g+1}`, r.team, r.points||0, r.shots||0, r.oreb||0, r.tov||0, fmt2(pps)].join(","));
+    }
+  }
+  const totals = computeGrandTotals();
+  for (const r of totals){
+    const pps = safeDiv(r.points, r.shots);
+    lines.push(["Total", r.team, r.points, r.shots, r.oreb, r.tov, fmt2(pps)].join(","));
+  }
+  const blob = new Blob([lines.join("\n")], {type:"text/csv"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "efficiency_scoreboard_export.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ====== Date Manager ====== */
+function todayStr(){
+  const d = new Date(); const m=("0"+(d.getMonth()+1)).slice(-2); const day=("0"+d.getDate()).slice(-2);
+  return d.getFullYear()+"-"+m+"-"+day;
+}
+function keyForDate(dateStr){ return STORAGE_PREFIX + dateStr; }
+function listSavedDates(){
+  const dates = [];
+  for (let i=0; i<localStorage.length; i++){
+    const k = localStorage.key(i);
+    if (k && k.startsWith(STORAGE_PREFIX)){
+      dates.push(k.slice(STORAGE_PREFIX.length));
+    }
+  }
+  dates.sort();
+  return dates;
+}
+function populateSavedDates(){
+  const sel = document.getElementById('savedDates');
+  const cur = sel.value;
+  sel.innerHTML = "";
+  const dates = listSavedDates();
+  for (const d of dates){
+    const opt = document.createElement('option');
+    opt.value = d; opt.textContent = d;
+    sel.appendChild(opt);
+  }
+  if (dates.includes(cur)) sel.value = cur;
+}
+function toggleDatePanel(force){
+  const p = document.getElementById('datePanel');
+  const show = (force === undefined) ? p.style.display !== 'block' : force;
+  p.style.display = show ? 'block' : 'none';
+  if (show){
+    const dp = document.getElementById('datePicker');
+    if (!dp.value) dp.value = todayStr();
+    populateSavedDates();
+  }
+}
+function saveForDate(){
+  const dp = document.getElementById('datePicker');
+  const date = dp.value || todayStr();
+  saveDataKey(keyForDate(date));
+  populateSavedDates();
+  alert("Saved for " + date);
+}
+function loadForDate(){
+  const dp = document.getElementById('datePicker');
+  const date = dp.value || todayStr();
+  if (loadDataKey(keyForDate(date))) alert("Loaded " + date);
+}
+function deleteForDate(){
+  const sel = document.getElementById('savedDates');
+  const date = sel.value;
+  if (!date) return alert("No saved date selected.");
+  if (!confirm("Delete saved scoreboard for " + date + "?")) return;
+  localStorage.removeItem(keyForDate(date));
+  populateSavedDates();
+}
+
+/* ====== Keyboard Shortcuts & Hotspot ====== */
+document.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return; // don't hijack typing
+  const k = e.key.toLowerCase();
+  if (k === 's'){ e.preventDefault(); saveForDate(); return; }
+  if (k === 'l'){ e.preventDefault(); loadForDate(); return; }
+  if (k === 'r'){ e.preventDefault(); resetAll(); return; }
+  if (k === 'e'){ e.preventDefault(); exportCSV(); return; }
+  if (k === 'd'){ e.preventDefault(); toggleDatePanel(); return; }
+});
+let pressTimer = null;
+const hotspotEl = document.querySelector('.hotspot');
+function openDatePanel(){ toggleDatePanel(true); }
+if (hotspotEl){
+  hotspotEl.addEventListener('click', openDatePanel);
+  hotspotEl.addEventListener('touchstart', (e) => { pressTimer = setTimeout(openDatePanel, 400); }, {passive:true});
+  hotspotEl.addEventListener('touchend',   (e) => { if (pressTimer){ clearTimeout(pressTimer); pressTimer = null; } });
+}
+
+/* ====== Init ====== */
+(function init(){
+  for (let g=0; g<state.games.length; g++){
+    state.games[g] = state.teamNames.map(name => ({ team:name, points:"", shots:"", oreb:"", tov:"" }));
+  }
+  render(0);
+  const dp = document.getElementById('datePicker');
+  if (dp) dp.value = todayStr();
+})();
+</script>
+</body>
+</html>
